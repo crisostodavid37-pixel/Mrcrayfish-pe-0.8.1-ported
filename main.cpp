@@ -3,6 +3,7 @@
 #include <android/log.h>
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "Furniture081", __VA_ARGS__)
 
@@ -25,6 +26,7 @@ struct LevelSource {
 static void (*Tile_setShape)(Tile*, float, float, float, float, float, float);
 static bool (*TileRenderer_tessellateBlockInWorld)(TileRenderer*, Tile*, int, int, int);
 static Tile** Tile_tiles = NULL;
+static char g_debugStatus[256] = "C++ No cargado";
 
 static int getRealBlockId(Tile* tile) {
     if (Tile_tiles != NULL) {
@@ -142,9 +144,43 @@ static bool hook_tessellateInWorld(TileRenderer* renderer, Tile* tile, int x, in
     return orig_tessellateInWorld(renderer, tile, x, y, z);
 }
 
+static void* findLibraryHandle(const char* libName) {
+    void* h = dlopen(libName, RTLD_NOLOAD | RTLD_LAZY);
+    if (h) return h;
+    h = dlopen(libName, RTLD_LAZY);
+    if (h) return h;
+
+    FILE* fp = fopen("/proc/self/maps", "r");
+    if (fp) {
+        char line[512];
+        while (fgets(line, sizeof(line), fp)) {
+            if (strstr(line, libName)) {
+                char* pathStart = strchr(line, '/');
+                if (pathStart) {
+                    char* newline = strchr(pathStart, '\n');
+                    if (newline) *newline = '\0';
+                    h = dlopen(pathStart, RTLD_NOLOAD | RTLD_LAZY);
+                    if (!h) h = dlopen(pathStart, RTLD_LAZY);
+                    if (h) break;
+                }
+            }
+        }
+        fclose(fp);
+    }
+    return h;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_mrcrayfish_furniture_addon081_DebugBridge_getDebugStatus(JNIEnv* env, jclass clazz) {
+    return env->NewStringUTF(g_debugStatus);
+}
+
 JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved) {
-    void* handle = dlopen("libminecraftpe.so", RTLD_LAZY);
-    if (!handle) return JNI_VERSION_1_2;
+    void* handle = findLibraryHandle("libminecraftpe.so");
+    if (!handle) {
+        snprintf(g_debugStatus, sizeof(g_debugStatus), "ERR: libminecraftpe.so no hallada");
+        return JNI_VERSION_1_2;
+    }
 
     Tile_tiles = (Tile**)dlsym(handle, "_ZN4Tile5tilesE");
     Tile_setShape = (void (*)(Tile*, float, float, float, float, float, float))
@@ -159,13 +195,18 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved) {
         dlsym(handle, "_ZN12TileRenderer21tessellateBlockInWorldEP4Tileiii");
 
     void (*hookFn)(void*, void*, void**) = NULL;
-    void* blHandle = dlopen("libmcpelauncher_tinysubstrate.so", RTLD_LAZY);
-    if (!blHandle) blHandle = dlopen("libmcpelauncher.so", RTLD_LAZY);
+    void* blHandle = findLibraryHandle("libmcpelauncher_tinysubstrate.so");
+    if (!blHandle) blHandle = findLibraryHandle("libmcpelauncher.so");
     if (blHandle) hookFn = (void (*)(void*, void*, void**))dlsym(blHandle, "MSHookFunction");
     if (!hookFn) hookFn = (void (*)(void*, void*, void**))dlsym(RTLD_DEFAULT, "MSHookFunction");
 
-    if (hookFn && tessellateAddr && Tile_setShape && TileRenderer_tessellateBlockInWorld) {
+    if (!hookFn) {
+        snprintf(g_debugStatus, sizeof(g_debugStatus), "ERR: MSHookFunction no hallada");
+    } else if (!tessellateAddr || !Tile_setShape || !TileRenderer_tessellateBlockInWorld) {
+        snprintf(g_debugStatus, sizeof(g_debugStatus), "ERR: Simbolos MCPE (%p,%p,%p)", tessellateAddr, Tile_setShape, TileRenderer_tessellateBlockInWorld);
+    } else {
         hookFn(tessellateAddr, (void*)&hook_tessellateInWorld, (void**)&orig_tessellateInWorld);
+        snprintf(g_debugStatus, sizeof(g_debugStatus), "OK: Hook 3D activo! (tiles=%p)", Tile_tiles);
     }
 
     return JNI_VERSION_1_2;
