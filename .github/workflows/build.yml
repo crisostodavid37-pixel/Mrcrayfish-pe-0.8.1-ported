@@ -12,36 +12,56 @@ jobs:
       - name: Descargar codigo
         uses: actions/checkout@v4
 
-      - name: Preparar carpeta jni y compilar C++
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Compilar NDK y generar APK instalable con Gradle
         run: |
-          mkdir -p jni
-          [ -f main.cpp ] && mv main.cpp jni/
-          [ -f Android.mk ] && mv Android.mk jni/
-          [ -f Application.mk ] && mv Application.mk jni/
-          [ -f substrate.h ] && mv substrate.h jni/
-          echo "void MSHookFunction(void *s, void *r, void **res) {}" > jni/stub.c
-          $ANDROID_NDK_HOME/ndk-build
+          mkdir -p src/main/jni src/main/res/values
+          [ -f main.cpp ] && mv main.cpp src/main/jni/
+          [ -f Android.mk ] && mv Android.mk src/main/jni/
+          [ -f Application.mk ] && mv Application.mk src/main/jni/
+          [ -f substrate.h ] && mv substrate.h src/main/jni/
+          [ -f jni/main.cpp ] && mv jni/* src/main/jni/
+          [ -f AndroidManifest.xml ] && mv AndroidManifest.xml src/main/
 
-      - name: Crear recursos y empaquetar APK
-        run: |
-          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
-          ANDROID_JAR=$(ls $ANDROID_HOME/platforms/android-*/android.jar | tail -n 1)
+          echo "void MSHookFunction(void *s, void *r, void **res) {}" > src/main/jni/stub.c
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n<string name="app_name">Furniture 3D Addon</string>\n</resources>\n' > src/main/res/values/strings.xml
 
-          mkdir -p res/values
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n<string name="app_name">Furniture 3D Addon</string>\n</resources>\n' > res/values/strings.xml
+          cat << 'EOF' > build.gradle
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:7.4.2' }
+          }
+          allprojects {
+              repositories { google(); mavenCentral() }
+          }
+          apply plugin: 'com.android.application'
+          android {
+              namespace 'com.mrcrayfish.furniture.addon081'
+              compileSdk 33
+              defaultConfig {
+                  applicationId "com.mrcrayfish.furniture.addon081"
+                  minSdk 9
+                  targetSdk 33
+                  versionCode 1
+                  versionName "1.0"
+                  ndk { abiFilters "armeabi-v7a" }
+              }
+              externalNativeBuild {
+                  ndkBuild { path "src/main/jni/Android.mk" }
+              }
+          }
+          EOF
 
-          mkdir -p build/lib/armeabi-v7a
-          cp libs/armeabi-v7a/libfurniture081.so build/lib/armeabi-v7a/
-
-          "$BUILD_TOOLS/aapt" package -f -M AndroidManifest.xml -S res -I "$ANDROID_JAR" -F build/unsigned.apk
-          cd build && zip -r unsigned.apk lib/ && cd ..
-          "$BUILD_TOOLS/zipalign" -f 4 build/unsigned.apk build/aligned.apk
-
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          "$BUILD_TOOLS/apksigner" sign --v1-signing-enabled true --v2-signing-enabled false --ks debug.keystore --ks-pass pass:android --out Furniture3DAddon081.apk build/aligned.apk
+          gradle wrapper --gradle-version 7.5
+          ./gradlew assembleDebug
 
       - name: Subir APK compilada
         uses: actions/upload-artifact@v4
         with:
           name: Furniture3DAddon081
-          path: Furniture3DAddon081.apk
+          path: build/outputs/apk/debug/app-debug.apk
