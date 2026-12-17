@@ -4,10 +4,11 @@
     android:versionCode="1"
     android:versionName="1.0">
 
-    <uses-sdk android:minSdkVersion="9" android:targetSdkVersion="19" />
     <uses-permission android:name="net.zhuoweizhang.mcpelauncher.ADDON" />
 
-    <application android:label="Furniture 3D Addon (0.8.1)">
+    <application
+        android:label="Furniture 3D Addon"
+        android:extractNativeLibs="true">
         <meta-data
             android:name="net.zhuoweizhang.mcpelauncher.api.nativelibname"
             android:value="furniture081" />
