@@ -18,7 +18,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Compilar NDK y generar APK instalable con Gradle
+      - name: Configurar Gradle 8.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+
+      - name: Compilar NDK y generar APK instalable
         run: |
           mkdir -p src/main/jni src/main/res/values
           [ -f main.cpp ] && mv main.cpp src/main/jni/
@@ -34,7 +39,7 @@ jobs:
           cat << 'EOF' > build.gradle
           buildscript {
               repositories { google(); mavenCentral() }
-              dependencies { classpath 'com.android.tools.build:gradle:7.4.2' }
+              dependencies { classpath 'com.android.tools.build:gradle:8.1.4' }
           }
           allprojects {
               repositories { google(); mavenCentral() }
@@ -45,7 +50,7 @@ jobs:
               compileSdk 33
               defaultConfig {
                   applicationId "com.mrcrayfish.furniture.addon081"
-                  minSdk 9
+                  minSdk 14
                   targetSdk 33
                   versionCode 1
                   versionName "1.0"
@@ -57,8 +62,7 @@ jobs:
           }
           EOF
 
-          gradle wrapper --gradle-version 7.5
-          ./gradlew assembleDebug
+          gradle assembleDebug
 
       - name: Subir APK compilada
         uses: actions/upload-artifact@v4
