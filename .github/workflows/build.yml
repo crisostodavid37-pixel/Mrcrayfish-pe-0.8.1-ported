@@ -57,6 +57,11 @@ jobs:
                   versionName "1.0"
                   ndk { abiFilters "armeabi-v7a" }
               }
+              packagingOptions {
+                  jniLibs {
+                      excludes += ['**/libmcpelauncher_tinysubstrate.so']
+                  }
+              }
               externalNativeBuild {
                   ndkBuild { path "src/main/jni/Android.mk" }
               }
