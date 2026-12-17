@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: '8.2'
 
-      - name: Compilar NDK y generar APK instalable
+      - name: Compilar NDK y generar APK con librerias extraidas
         run: |
           mkdir -p src/main/jni src/main/res/values
           [ -f main.cpp ] && mv main.cpp src/main/jni/
@@ -33,7 +33,6 @@ jobs:
           [ -f jni/main.cpp ] && mv jni/* src/main/jni/
           [ -f AndroidManifest.xml ] && mv AndroidManifest.xml src/main/
 
-          echo "void MSHookFunction(void *s, void *r, void **res) {}" > src/main/jni/stub.c
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n<string name="app_name">Furniture 3D Addon</string>\n</resources>\n' > src/main/res/values/strings.xml
           echo 'rootProject.name = "Furniture3DAddon081"' > settings.gradle
 
@@ -59,7 +58,7 @@ jobs:
               }
               packagingOptions {
                   jniLibs {
-                      excludes += ['**/libmcpelauncher_tinysubstrate.so']
+                      useLegacyPackaging = true
                   }
               }
               externalNativeBuild {
