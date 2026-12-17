@@ -35,6 +35,7 @@ jobs:
 
           echo "void MSHookFunction(void *s, void *r, void **res) {}" > src/main/jni/stub.c
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n<string name="app_name">Furniture 3D Addon</string>\n</resources>\n' > src/main/res/values/strings.xml
+          echo 'rootProject.name = "Furniture3DAddon081"' > settings.gradle
 
           cat << 'EOF' > build.gradle
           buildscript {
@@ -64,7 +65,7 @@ jobs:
 
           gradle assembleDebug
 
-            - name: Subir APK compilada
+      - name: Subir APK compilada
         uses: actions/upload-artifact@v4
         with:
           name: Furniture3DAddon081
