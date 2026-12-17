@@ -23,14 +23,17 @@ jobs:
         with:
           gradle-version: '8.2'
 
-      - name: Compilar NDK y generar APK con librerias extraidas
+      - name: Compilar NDK y generar APK instalable
         run: |
           mkdir -p src/main/jni src/main/res/values
           [ -f main.cpp ] && mv main.cpp src/main/jni/
           [ -f Android.mk ] && mv Android.mk src/main/jni/
           [ -f Application.mk ] && mv Application.mk src/main/jni/
           [ -f substrate.h ] && mv substrate.h src/main/jni/
-          [ -f jni/main.cpp ] && mv jni/* src/main/jni/
+          [ -f jni/main.cpp ] && mv jni/main.cpp src/main/jni/
+          [ -f jni/Android.mk ] && mv jni/Android.mk src/main/jni/
+          [ -f jni/Application.mk ] && mv jni/Application.mk src/main/jni/
+          [ -f jni/substrate.h ] && mv jni/substrate.h src/main/jni/
           [ -f AndroidManifest.xml ] && mv AndroidManifest.xml src/main/
 
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n<string name="app_name">Furniture 3D Addon</string>\n</resources>\n' > src/main/res/values/strings.xml
@@ -56,7 +59,7 @@ jobs:
                   versionName "1.0"
                   ndk { abiFilters "armeabi-v7a" }
               }
-              packagingOptions {
+              packaging {
                   jniLibs {
                       useLegacyPackaging = true
                   }
