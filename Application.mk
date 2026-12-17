@@ -1,4 +1,3 @@
-# NDK r17c o anterior (gnustl fue eliminado en r18).
-APP_ABI      := armeabi-v7a
-APP_STL      := gnustl_static
-APP_PLATFORM := android-16
+APP_ABI := armeabi-v7a
+APP_PLATFORM := android-14
+APP_STL := c++_static
