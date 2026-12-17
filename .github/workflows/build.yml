@@ -22,17 +22,28 @@ jobs:
           echo "void MSHookFunction(void *s, void *r, void **res) {}" > jni/stub.c
           $ANDROID_NDK_HOME/ndk-build
 
-      - name: Empaquetar y firmar APK
+      - name: Crear recursos y empaquetar APK compatible con Android 4.4 y 5.1
         run: |
-          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
-          ANDROID_JAR=$(ls $ANDROID_HOME/platforms/android-*/android.jar | tail -n 1)
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/30.0.3"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-19/android.jar"
+          
+          mkdir -p res/values
+          cat << 'EOF' > res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">Furniture 3D Addon</string>
+          </resources>
+          EOF
+
           mkdir -p build/lib/armeabi-v7a
           cp libs/armeabi-v7a/libfurniture081.so build/lib/armeabi-v7a/
-          $BUILD_TOOLS/aapt package -f -M AndroidManifest.xml -I "$ANDROID_JAR" -F build/unsigned.apk
+          
+          $BUILD_TOOLS/aapt package -f -M AndroidManifest.xml -S res -I "$ANDROID_JAR" -F build/unsigned.apk
           cd build && zip -r unsigned.apk lib/ && cd ..
           $BUILD_TOOLS/zipalign -f 4 build/unsigned.apk build/aligned.apk
+          
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out Furniture3DAddon081.apk build/aligned.apk
+          $BUILD_TOOLS/apksigner sign --v1-signing-enabled true --v2-signing-enabled false --ks debug.keystore --ks-pass pass:android --out Furniture3DAddon081.apk build/aligned.apk
 
       - name: Subir APK compilada
         uses: actions/upload-artifact@v4
